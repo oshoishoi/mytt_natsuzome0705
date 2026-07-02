@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>超NATSUZOME2026 タイテメーカー</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+
+  <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18.2.0",
+        "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+        "lucide-react": "https://esm.sh/lucide-react@0.292.0?deps=react@18.2.0"
+      }
+    }
+  </script>
+  
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <style>
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 20px); }
+    body { 
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Zen Maru Gothic', sans-serif;
+      background-color: #f0f9ff; /* sky-50 */
+    }
+    
+    .scrollbar-visible::-webkit-scrollbar {
+      -webkit-appearance: none;
+      height: 10px;
+    }
+    .scrollbar-visible::-webkit-scrollbar-thumb {
+      border-radius: 5px;
+      background-color: rgba(14, 165, 233, 0.5); /* sky-500 opacity */
+      border: 2px solid white;
+    }
+    
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    
+    .writing-vertical {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+    }
+
+    @media (max-width: 640px) {
+      .two-col-group-name {
+        font-size: 1.1rem;
+        font-weight: 900;
+        line-height: 1.2;
+      }
+    }
+
+    .is-exporting {
+      text-rendering: auto;
+      -webkit-font-smoothing: antialiased;
+    }
+    .is-exporting .card-inner {
+      border-radius: 12px !important;
+      border: 1px solid #e5e7eb !important;
+      box-shadow: none !important;
+    }
+
+    .is-exporting .rec-sidebar {
+      display: none !important;
+    }
+
+    .font-handwritten {
+      font-family: 'Zen Maru Gothic', sans-serif;
+      font-weight: 900;
+    }
+  </style>
+</head>
+<body class="overflow-hidden">
+  <div id="root"></div>
+
+  <script type="text/babel" data-type="module">
+    import React, { useState, useMemo, useCallback, useEffect } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { CheckCircle2, Circle, MapPin, CalendarRange, ListTodo, Download, Loader2, Music, Sun, Droplets, Footprints, Camera } from 'lucide-react';
+
+    const STICKY_HEADER_HEIGHT = 24;
+    const PIXELS_PER_MINUTE = 3;
+
+    function parseTime(timeStr) {
+      if (!timeStr) return { start: 0, end: 0 };
+      const parts = timeStr.split('-');
+      const parseHM = (hm) => {
+        const [h, m] = hm.split(':').map(Number);
+        return h * 60 + m;
+      };
+      return { start: parseHM(parts[0]), end: parseHM(parts[1]) };
+    }
+
+    const scheduleData = [
+      // 超ステージ
+      { id: 1, stage: "超ステージ", name: "メイン争奪 2位", time: "10:00-10:15" },
+      { id: 2, stage: "超ステージ", name: "RE-GE", time: "10:15-10:35" },
+      { id: 3, stage: "超ステージ", name: "i-COL", time: "10:35-10:55" },
+      { id: 4, stage: "超ステージ", name: "Toi Toi Toi", time: "10:55-11:15" },
+      { id: 5, stage: "超ステージ", name: "log you", time: "11:15-11:35" },
+      { id: 6, stage: "超ステージ", name: "SweetAlley", time: "11:40-12:00" },
+      { id: 7, stage: "超ステージ", name: "Task have Fun", time: "12:00-12:20" },
+      { id: 8, stage: "超ステージ", name: "衛星とカラテア", time: "12:20-12:40" },
+      { id: 9, stage: "超ステージ", name: "Kolokol", time: "12:40-13:00" },
+      { id: 10, stage: "超ステージ", name: "fishbowl", time: "13:00-13:20" },
+      { id: 11, stage: "超ステージ", name: "UtaGe!", time: "13:30-13:50" },
+      { id: 12, stage: "超ステージ", name: "fav me", time: "13:50-14:10" },
+      { id: 13, stage: "超ステージ", name: "JamsCollection", time: "14:10-14:30" },
+      { id: 14, stage: "超ステージ", name: "タイトル未定", time: "14:30-14:50" },
+      { id: 15, stage: "超ステージ", name: "高嶺のなでしこ", time: "14:50-15:10" },
+      { id: 16, stage: "超ステージ", name: "NEO JAPONISM", time: "15:15-15:35" },
+      { id: 17, stage: "超ステージ", name: "AVAM", time: "15:35-15:55" },
+      { id: 18, stage: "超ステージ", name: "メイン争奪 1位", time: "15:55-16:15" },
+      { id: 19, stage: "超ステージ", name: "Rain Tree", time: "16:15-16:40" },
+      { id: 20, stage: "超ステージ", name: "Devil ANTHEM.", time: "16:40-17:00" },
+      { id: 21, stage: "超ステージ", name: "WHITE SCORPION", time: "17:10-17:35" },
+      { id: 22, stage: "超ステージ", name: "のんふぃく！", time: "17:35-17:55" },
+      { id: 23, stage: "超ステージ", name: "虹のコンキスタドール", time: "17:55-18:20" },
+      { id: 24, stage: "超ステージ", name: "Appare!", time: "18:20-18:40" },
+      { id: 25, stage: "超ステージ", name: "iLiFE!", time: "18:40-19:05" },
+      { id: 26, stage: "超ステージ", name: "グランドフィナーレ", time: "19:05-19:30" },
+
+      // SOMARIステージ
+      { id: 27, stage: "SOMARIステージ", name: "FES☆TIVE", time: "10:00-10:15" },
+      { id: 28, stage: "SOMARIステージ", name: "手羽先センセーション", time: "10:15-10:30" },
+      { id: 29, stage: "SOMARIステージ", name: "フューチャーサイダー", time: "10:30-10:45" },
+      { id: 30, stage: "SOMARIステージ", name: "メイン争奪 4位", time: "10:45-11:00" },
+      { id: 31, stage: "SOMARIステージ", name: "Gran☆Ciel", time: "11:00-11:15" },
+      { id: 32, stage: "SOMARIステージ", name: "最終未来少女", time: "11:20-11:35" },
+      { id: 33, stage: "SOMARIステージ", name: "GILTY×GILTY", time: "11:35-11:50" },
+      { id: 34, stage: "SOMARIステージ", name: "限りなく白く", time: "11:50-12:05" },
+      { id: 35, stage: "SOMARIステージ", name: "hakanai", time: "12:05-12:20" },
+      { id: 36, stage: "SOMARIステージ", name: "月刊PAM", time: "12:20-12:35" },
+      { id: 37, stage: "SOMARIステージ", name: "LinQ", time: "12:40-12:55" },
+      { id: 38, stage: "SOMARIステージ", name: "虹色の飛行少女", time: "12:55-13:10" },
+      { id: 39, stage: "SOMARIステージ", name: "アップアップガールズ（2）", time: "13:10-13:25" },
+      { id: 40, stage: "SOMARIステージ", name: "すてねこキャッツ", time: "13:25-13:40" },
+      { id: 41, stage: "SOMARIステージ", name: "MAGICAL SPEC", time: "13:40-13:55" },
+      { id: 42, stage: "SOMARIステージ", name: "Peel the Apple", time: "13:55-14:10" },
+      { id: 43, stage: "SOMARIステージ", name: "FULIT BOX", time: "14:10-14:25" },
+      { id: 44, stage: "SOMARIステージ", name: "ChumToto", time: "14:30-14:45" },
+      { id: 45, stage: "SOMARIステージ", name: "MyDearDarlin'", time: "14:45-15:00" },
+      { id: 46, stage: "SOMARIステージ", name: "Straight Angeli", time: "15:00-15:15" },
+      { id: 47, stage: "SOMARIステージ", name: "LINKL PLANET", time: "15:15-15:30" },
+      { id: 48, stage: "SOMARIステージ", name: "透色ドロップ", time: "15:30-15:45" },
+      { id: 49, stage: "SOMARIステージ", name: "Move Next Knot", time: "15:45-15:55" },
+      { id: 50, stage: "SOMARIステージ", name: "メイン争奪 3位", time: "16:05-16:25" },
+      { id: 51, stage: "SOMARIステージ", name: "STAiNY", time: "16:25-16:40" },
+      { id: 52, stage: "SOMARIステージ", name: "THE ENCORE", time: "16:40-16:55" },
+      { id: 53, stage: "SOMARIステージ", name: "高嶺のなでしこ", time: "16:55-17:10" },
+      { id: 54, stage: "SOMARIステージ", name: "ドレスコード", time: "17:15-17:30" },
+      { id: 55, stage: "SOMARIステージ", name: "HzMe", time: "17:30-17:45" },
+      { id: 56, stage: "SOMARIステージ", name: "AOAO", time: "17:45-18:00" },
+      { id: 57, stage: "SOMARIステージ", name: "タイトル未定", time: "18:00-18:15" },
+      { id: 58, stage: "SOMARIステージ", name: "なみだ色の消しごむ", time: "18:15-18:30" },
+      { id: 59, stage: "SOMARIステージ", name: "ドラマチックレコード", time: "18:30-18:45" },
+      { id: 60, stage: "SOMARIステージ", name: "JamsCollection", time: "18:45-19:00" },
+
+      // UMIステージ
+      { id: 61, stage: "UMIステージ", name: "myojou", time: "10:00-10:15" },
+      { id: 62, stage: "UMIステージ", name: "メイン争奪 7位", time: "10:15-10:30" },
+      { id: 63, stage: "UMIステージ", name: "ワガママなラストノート", time: "10:35-10:50" },
+      { id: 64, stage: "UMIステージ", name: "HIGH SPIRITS", time: "10:50-11:05" },
+      { id: 65, stage: "UMIステージ", name: "Root mimi", time: "11:10-11:25" },
+      { id: 66, stage: "UMIステージ", name: "LilyS/ash", time: "11:25-11:40" },
+      { id: 67, stage: "UMIステージ", name: "さよならステイチューン", time: "11:40-11:55" },
+      { id: 68, stage: "UMIステージ", name: "RAVIDAVI", time: "11:55-12:10" },
+      { id: 69, stage: "UMIステージ", name: "AVAM", time: "12:10-12:25" },
+      { id: 70, stage: "UMIステージ", name: "ルージュブック", time: "12:35-12:50" },
+      { id: 71, stage: "UMIステージ", name: "Ma'Scar'Piece", time: "12:50-13:05" },
+      { id: 72, stage: "UMIステージ", name: "Straight Angeli", time: "13:05-13:20" },
+      { id: 73, stage: "UMIステージ", name: "VVSIS", time: "13:20-13:35" },
+      { id: 74, stage: "UMIステージ", name: "Hello♡DayDream!", time: "13:35-13:50" },
+      { id: 75, stage: "UMIステージ", name: "メイン争奪 6位", time: "13:55-14:10" },
+      { id: 76, stage: "UMIステージ", name: "愛乙女☆DOLL", time: "14:10-14:25" },
+      { id: 77, stage: "UMIステージ", name: "アキシブproject", time: "14:25-14:40" },
+      { id: 78, stage: "UMIステージ", name: "虚なるプレリュード", time: "14:40-14:55" },
+      { id: 79, stage: "UMIステージ", name: "FES☆TIVE", time: "14:55-15:10" },
+      { id: 80, stage: "UMIステージ", name: "ideal peco", time: "15:20-15:35" },
+      { id: 81, stage: "UMIステージ", name: "アップアップガールズ（2）", time: "15:35-15:50" },
+      { id: 82, stage: "UMIステージ", name: "FULIT BOX", time: "15:50-16:05" },
+      { id: 83, stage: "UMIステージ", name: "アンスリューム", time: "16:05-16:20" },
+      { id: 84, stage: "UMIステージ", name: "きゅん死に一生を!?", time: "16:25-16:40" },
+      { id: 85, stage: "UMIステージ", name: "アストレイル", time: "16:40-16:55" },
+      { id: 86, stage: "UMIステージ", name: "ADELFA", time: "16:55-17:10" },
+      { id: 87, stage: "UMIステージ", name: "BYBBiT", time: "17:10-17:25" },
+      { id: 88, stage: "UMIステージ", name: "ARCANA PROJECT", time: "17:25-17:40" },
+      { id: 89, stage: "UMIステージ", name: "メイン争奪 5位", time: "17:50-18:05" },
+      { id: 90, stage: "UMIステージ", name: "釣り女王 1位", time: "18:05-18:20" },
+      { id: 91, stage: "UMIステージ", name: "クマリデパート", time: "18:20-18:35" },
+      { id: 92, stage: "UMIステージ", name: "@onefive", time: "18:35-18:50" },
+      { id: 93, stage: "UMIステージ", name: "Merry BAD TUNE.", time: "18:50-19:05" },
+
+      // NATSUステージ
+      { id: 94, stage: "NATSUステージ", name: "Shibu3 project", time: "10:00-10:15" },
+      { id: 95, stage: "NATSUステージ", name: "メイン争奪 8位", time: "10:15-10:30" },
+      { id: 96, stage: "NATSUステージ", name: "ヒロインズ研究生大阪", time: "10:35-10:50" },
+      { id: 97, stage: "NATSUステージ", name: "Pastelcloset", time: "10:50-11:05" },
+      { id: 98, stage: "NATSUステージ", name: "パラレルサイダー", time: "11:05-11:20" },
+      { id: 99, stage: "NATSUステージ", name: "アキシブproject", time: "11:20-11:35" },
+      { id: 100, stage: "NATSUステージ", name: "CAR&RES", time: "11:35-11:50" },
+      { id: 101, stage: "NATSUステージ", name: "ラストシーン", time: "11:50-12:05" },
+      { id: 102, stage: "NATSUステージ", name: "ヒロインズ研究生東京", time: "12:10-12:25" },
+      { id: 103, stage: "NATSUステージ", name: "パラディーク", time: "12:25-12:40" },
+      { id: 104, stage: "NATSUステージ", name: "フルコース", time: "12:40-12:55" },
+      { id: 105, stage: "NATSUステージ", name: "ZUTTOMOTTO", time: "12:55-13:10" },
+      { id: 106, stage: "NATSUステージ", name: "ドレスコード", time: "13:10-13:25" },
+      { id: 107, stage: "NATSUステージ", name: "LADYBABY", time: "13:25-13:40" },
+      { id: 108, stage: "NATSUステージ", name: "GILTY×GILTY", time: "13:40-13:55" },
+      { id: 109, stage: "NATSUステージ", name: "chuLa", time: "14:00-14:15" },
+      { id: 110, stage: "NATSUステージ", name: "ナナコロビヤオキ", time: "14:15-14:30" },
+      { id: 111, stage: "NATSUステージ", name: "ポンコツコンポ", time: "14:30-14:45" },
+      { id: 112, stage: "NATSUステージ", name: "のんふぃく！", time: "14:45-15:05" },
+      { id: 113, stage: "NATSUステージ", name: "iON!", time: "15:05-15:25" },
+      { id: 114, stage: "NATSUステージ", name: "iLiFE!", time: "15:25-15:45" },
+      { id: 115, stage: "NATSUステージ", name: "III", time: "15:55-16:10" },
+      { id: 116, stage: "NATSUステージ", name: "ハルカエコー", time: "16:10-16:25" },
+      { id: 117, stage: "NATSUステージ", name: "AdamLilith", time: "16:25-16:40" },
+      { id: 118, stage: "NATSUステージ", name: "テンシンランマン", time: "16:40-17:00" },
+      { id: 119, stage: "NATSUステージ", name: "MEGAFON", time: "17:00-17:20" },
+      { id: 120, stage: "NATSUステージ", name: "夜光性アミューズ", time: "17:20-17:40" },
+      { id: 121, stage: "NATSUステージ", name: "釣り女王 2位", time: "17:45-18:00" },
+      { id: 122, stage: "NATSUステージ", name: "Chuu♡Cute", time: "18:00-18:15" },
+      { id: 123, stage: "NATSUステージ", name: "限りなく白く", time: "18:15-18:30" },
+      { id: 124, stage: "NATSUステージ", name: "Task have Fun", time: "18:30-18:45" },
+      { id: 125, stage: "NATSUステージ", name: "Kolokol", time: "18:45-19:00" },
+
+      // ZOMEステージ
+      { id: 126, stage: "ZOMEステージ", name: "Panic Monster !n Wonderland", time: "10:00-10:15" },
+      { id: 127, stage: "ZOMEステージ", name: "JAPANARIZM", time: "10:15-10:30" },
+      { id: 128, stage: "ZOMEステージ", name: "メイン争奪 10位", time: "10:30-10:45" },
+      { id: 129, stage: "ZOMEステージ", name: "My_Stage", time: "10:45-11:00" },
+      { id: 130, stage: "ZOMEステージ", name: "Sophia la Mode", time: "11:00-11:15" },
+      { id: 131, stage: "ZOMEステージ", name: "ワッツ◎さーくる", time: "11:15-11:30" },
+      { id: 132, stage: "ZOMEステージ", name: "ヒトノユメ", time: "11:30-11:45" },
+      { id: 133, stage: "ZOMEステージ", name: "一曲入魂ステージ", subName: "UtaGe! / JamsCollection / iON! / タイトル未定 / fishbowl / 高嶺のなでしこ / ハルニシオン / NEO JAPONISM / PaletteParade / アンスリューム / Merry BAD TUNE. / Devil ANTHEM. / RE-GE / 虹のコンキスタドール", time: "11:50-13:00" },
+      { id: 134, stage: "ZOMEステージ", name: "CURET", time: "13:10-13:25" },
+      { id: 135, stage: "ZOMEステージ", name: "雨模様のソラリス", time: "13:25-13:40" },
+      { id: 136, stage: "ZOMEステージ", name: "AOAO", time: "13:40-13:55" },
+      { id: 137, stage: "ZOMEステージ", name: "手羽先センセーション", time: "13:55-14:10" },
+      { id: 138, stage: "ZOMEステージ", name: "RE-GE", time: "14:10-14:25" },
+      { id: 139, stage: "ZOMEステージ", name: "透色ドロップ", time: "14:30-14:45" },
+      { id: 140, stage: "ZOMEステージ", name: "ラストシーン", time: "14:45-15:00" },
+      { id: 141, stage: "ZOMEステージ", name: "log you", time: "15:00-15:15" },
+      { id: 142, stage: "ZOMEステージ", name: "こみっきゅおん！", time: "15:15-15:30" },
+      { id: 143, stage: "ZOMEステージ", name: "MAGICAL SPEC", time: "15:30-15:45" },
+      { id: 144, stage: "ZOMEステージ", name: "fishbowl", time: "15:45-16:00" },
+      { id: 145, stage: "ZOMEステージ", name: "SAKURADOLL", time: "16:00-16:15" },
+      { id: 146, stage: "ZOMEステージ", name: "メイン争奪 9位", time: "16:25-16:40" },
+      { id: 147, stage: "ZOMEステージ", name: "KissBee", time: "16:40-16:55" },
+      { id: 148, stage: "ZOMEステージ", name: "Peel the Apple", time: "16:55-17:10" },
+      { id: 149, stage: "ZOMEステージ", name: "釣り女王 3位", time: "17:15-17:30" },
+      { id: 150, stage: "ZOMEステージ", name: "fav me", time: "17:30-17:45" },
+      { id: 151, stage: "ZOMEステージ", name: "SweetAlley", time: "17:45-18:00" },
+      { id: 152, stage: "ZOMEステージ", name: "すてねこキャッツ", time: "18:00-18:15" },
+      { id: 153, stage: "ZOMEステージ", name: "AKANECLUB.", time: "18:20-18:35" },
+      { id: 154, stage: "ZOMEステージ", name: "ハルニシオン", time: "18:35-18:50" },
+      { id: 155, stage: "ZOMEステージ", name: "PaletteParade", time: "18:50-19:05" },
+
+      // BAKUステージ
+      { id: 156, stage: "BAKUステージ", name: "メイン争奪 14位", time: "10:00-10:05" },
+      { id: 157, stage: "BAKUステージ", name: "メイン争奪 13位", time: "10:05-10:15" },
+      { id: 158, stage: "BAKUステージ", name: "シオリベル", time: "10:15-10:30" },
+      { id: 159, stage: "BAKUステージ", name: "EDEN", time: "10:30-10:45" },
+      { id: 160, stage: "BAKUステージ", name: "ぜろから☆すた→と", time: "10:45-11:00" },
+      { id: 161, stage: "BAKUステージ", name: "アルテミスの翼", time: "11:00-11:15" },
+      { id: 162, stage: "BAKUステージ", name: "兎アイズ", time: "11:20-11:35" },
+      { id: 163, stage: "BAKUステージ", name: "STARRY×NIGHT", time: "11:35-11:50" },
+      { id: 164, stage: "BAKUステージ", name: "THE ENCORE", time: "11:50-12:05" },
+      { id: 165, stage: "BAKUステージ", name: "STAiNY", time: "12:05-12:20" },
+      { id: 166, stage: "BAKUステージ", name: "LINKL PLANET", time: "12:20-12:35" },
+      { id: 167, stage: "BAKUステージ", name: "クマリデパート", time: "12:35-12:50" },
+      { id: 168, stage: "BAKUステージ", name: "kimikara", time: "13:00-13:15" },
+      { id: 169, stage: "BAKUステージ", name: "AQA", time: "13:15-13:30" },
+      { id: 170, stage: "BAKUステージ", name: "ideal peco", time: "13:30-13:45" },
+      { id: 171, stage: "BAKUステージ", name: "フューチャーサイダー", time: "13:45-14:00" },
+      { id: 172, stage: "BAKUステージ", name: "ルージュブック", time: "14:00-14:15" },
+      { id: 173, stage: "BAKUステージ", name: "メイン争奪 12位", time: "14:15-14:30" },
+      { id: 174, stage: "BAKUステージ", name: "ADELFA", time: "14:35-14:50" },
+      { id: 175, stage: "BAKUステージ", name: "Ma'Scar'Piece", time: "14:50-15:05" },
+      { id: 176, stage: "BAKUステージ", name: "AdamLilith", time: "15:05-15:20" },
+      { id: 177, stage: "BAKUステージ", name: "hakanai", time: "15:20-15:35" },
+      { id: 178, stage: "BAKUステージ", name: "Gran☆Ciel", time: "15:35-15:50" },
+      { id: 179, stage: "BAKUステージ", name: "最終未来少女", time: "15:50-16:05" },
+      { id: 180, stage: "BAKUステージ", name: "愛乙女☆DOLL", time: "16:10-16:25" },
+      { id: 181, stage: "BAKUステージ", name: "VVSIS", time: "16:25-16:40" },
+      { id: 182, stage: "BAKUステージ", name: "MyDearDarlin'", time: "16:40-16:55" },
+      { id: 183, stage: "BAKUステージ", name: "虹色の飛行少女", time: "16:55-17:10" },
+      { id: 184, stage: "BAKUステージ", name: "メイン争奪 11位", time: "17:20-17:35" },
+      { id: 185, stage: "BAKUステージ", name: "ファーストプレイリスト", time: "17:35-17:50" },
+      { id: 186, stage: "BAKUステージ", name: "Toi Toi Toi", time: "17:50-18:05" },
+      { id: 187, stage: "BAKUステージ", name: "ポンコツコンポ", time: "18:05-18:20" },
+      { id: 188, stage: "BAKUステージ", name: "月刊PAM", time: "18:20-18:35" },
+      { id: 189, stage: "BAKUステージ", name: "衛星とカラテア", time: "18:35-18:50" }
+    ];
+
+    const stageColorsMap = {
+      "超ステージ": "bg-red-500 text-white", 
+      "SOMARIステージ": "bg-orange-500 text-white",
+      "UMIステージ": "bg-purple-500 text-white", 
+      "NATSUステージ": "bg-blue-500 text-white",
+      "ZOMEステージ": "bg-green-500 text-white", 
+      "BAKUステージ": "bg-yellow-400 text-yellow-900"
+    };
+
+    const stageHexColorsMap = {
+      "超ステージ": "#ef4444", 
+      "SOMARIステージ": "#f97316",
+      "UMIステージ": "#a855f7", 
+      "NATSUステージ": "#3b82f6",
+      "ZOMEステージ": "#22c55e", 
+      "BAKUステージ": "#facc15"
+    };
+
+    const stageBorderColorsMap = {
+      "超ステージ": "border-red-500", 
+      "SOMARIステージ": "border-orange-500",
+      "UMIステージ": "border-purple-500", 
+      "NATSUステージ": "border-blue-500",
+      "ZOMEステージ": "border-green-500", 
+      "BAKUステージ": "border-yellow-400"
+    };
+
+    const TimetableCard = React.memo(({ item, selections, songMemo, onSongChange, onRemove, isGenerating }) => {
+      const isRecommended = selections[item.id] === 'recommended';
+      const borderColor = stageBorderColorsMap[item.stage] || 'border-gray-800';
+      const badgeColor = stageColorsMap[item.stage] || 'bg-gray-800 text-white';
+
+      const getDynamicFontSize = (name) => {
+          if (!isGenerating) return {};
+          if (name.length > 15) return { fontSize: '13px' };
+          if (name.length > 10) return { fontSize: '15px' };
+          return { fontSize: '18px' };
+      };
+
+      return (
+        <div className="item-wrapper relative flex flex-col w-full h-full">
+          <div className={`card-inner rounded-xl flex flex-row relative border border-gray-200 shadow-sm overflow-hidden min-h-[60px] transition-all flex-1
+            ${isRecommended ? 'bg-gradient-to-br from-white via-white to-yellow-50/50' : 'bg-white'}`}>
+
+            {isRecommended && !isGenerating && (
+              <div className="rec-sidebar w-5 sm:w-6 bg-gradient-to-b from-yellow-200 via-sky-100 to-white flex flex-col items-center justify-start py-1.5 shrink-0 border-r border-yellow-300/50">
+                 <div className="w-3.5 h-3.5 bg-white/90 rounded-full flex items-center justify-center mb-1 shadow-sm"><Sun size={9} className="text-orange-500 fill-orange-500" /></div>
+                 <div className="writing-vertical flex items-center justify-center font-handwritten">
+                   <span className="export-text-lift text-[8px] sm:text-[9.5px] font-black text-orange-600 tracking-tighter force-text-center">絶対見る</span>
+                 </div>
+              </div>
+            )}
+
+            <div className={`image-card-body flex-1 p-1.5 sm:p-2 flex flex-row items-center border-l-4 ${borderColor} min-w-0 h-full relative`}>
+               <div className={`left-col-meta flex flex-col items-center shrink-0 ${isGenerating ? 'w-[60px]' : 'w-[70px] sm:w-[90px]'} mr-1.5 sm:mr-2`}>
+                  <div className="px-1 py-0.5 rounded bg-sky-50/80 mb-0.5 w-full text-center time-container">
+                    <span className="export-text-lift font-mono font-bold text-[8.5px] sm:text-[10px] leading-none text-sky-800 whitespace-nowrap">{item.time}</span>
+                  </div>
+                  <div className={`px-1 py-0.5 rounded-full w-full text-center ${badgeColor} stage-badge overflow-hidden shadow-sm`}>
+                    <span className="export-text-lift text-[7px] sm:text-[8px] font-bold whitespace-nowrap overflow-hidden leading-none truncate-stage">
+                      {item.stage}
+                    </span>
+                  </div>
+               </div>
+
+               <div className="center-col-name flex-1 flex flex-col justify-center min-w-0 px-1 overflow-hidden">
+                  <div 
+                    className={`font-bold export-text-lift two-col-group-name text-gray-900 text-left w-full ${isRecommended ? 'font-black' : ''}`}
+                    style={{ 
+                      ...getDynamicFontSize(item.name), 
+                      lineHeight: '1.2',
+                      textAlign: 'center',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flex: 1
+                    }}
+                  >
+                    <span>{item.name}</span>
+                    {item.subName && (
+                       <span className={`text-[8.5px] sm:text-[9.5px] font-normal leading-snug break-words px-1 mt-0.5 ${isRecommended ? 'text-gray-800' : 'text-gray-600'}`}>{item.subName}</span>
+                    )}
+                  </div>
+                  {isRecommended && (
+                    <div className="song-info-container flex items-center gap-1 mt-0.5 overflow-hidden justify-center">
+                       <Camera size={isGenerating ? 7 : 8} className="text-sky-400 shrink-0 song-decoration-icon" />
+                       {!isGenerating ? (
+                         <input 
+                           type="text" 
+                           placeholder="メモ(特典会など)" 
+                           value={songMemo} 
+                           onChange={(e) => onSongChange(item.id, e.target.value)} 
+                           className="song-input-field text-[8.5px] font-bold bg-transparent w-full focus:outline-none placeholder-gray-300 text-sky-900 leading-none" 
+                         />
+                       ) : (
+                         <span className="text-[10px] font-bold text-sky-700 truncate leading-none song-memo-text-node">{songMemo}</span>
+                       )}
+                    </div>
+                  )}
+               </div>
+               
+               {isGenerating && isRecommended && (
+                 <div className="absolute top-1 right-1 text-orange-500">
+                   <Sun size={8} className="fill-orange-500" />
+                 </div>
+               )}
+
+               {!isGenerating && <button onClick={() => onRemove(item.id)} className="shrink-0 p-1 text-gray-300 hover:text-red-500 transition-colors ml-1" aria-label="削除"><span className="text-[12px] font-bold">×</span></button>}
+            </div>
+          </div>
+        </div>
+      );
+    });
+
+    const AllStageTimetable = ({ processedSchedule, selections, toggleSelection, recommendedCount, busyRanges, MIN_TIME }) => {
+      const stages = useMemo(() => Array.from(new Set(processedSchedule.map(item => item.stage))), [processedSchedule]);
+      const stageLightColors = { "超ステージ": "bg-red-500/10", "SOMARIステージ": "bg-orange-500/10", "UMIステージ": "bg-purple-500/10", "NATSUステージ": "bg-blue-500/10", "ZOMEステージ": "bg-green-500/10", "BAKUステージ": "bg-yellow-400/20" };
+
+      return (
+        <div className="flex flex-col h-full overflow-hidden">
+          <div className="px-4 py-1 flex-none bg-white/80 backdrop-blur-sm z-20 border-b border-sky-100 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div className="flex flex-col">
+                <span className="text-sky-600 font-black text-[10px] leading-none mb-0.5">7/5(日) 超NATSUZOME2026</span>
+                <p className="text-gray-500 text-[9px] m-0 font-bold tracking-tight">タップで選択 / 通常→絶対見る切替</p>
+              </div>
+              <div className="inline-flex items-center px-2 py-0.5 bg-yellow-100 border border-yellow-300 rounded shrink-0 shadow-sm">
+                <Sun size={10} className="fill-orange-500 text-orange-500 mr-1" /><span className="text-[10px] font-bold text-yellow-800 leading-none">絶対見る {recommendedCount}/5</span>
+              </div>
+            </div>
+          </div>
+          <div className="flex-1 overflow-x-auto scrollbar-visible mt-1 px-4 relative">
+            <div className="flex flex-row gap-3 min-w-max h-full overflow-y-auto pb-32 hide-scrollbar relative">
+              <div className="absolute top-0 left-0 w-full pointer-events-none z-0">
+                {busyRanges.map((range, i) => (
+                  <div key={i} className={`absolute w-full border-y border-black/5 ${stageLightColors[range.stage] || 'bg-indigo-500/10'}`} style={{ top: `${STICKY_HEADER_HEIGHT + 6 + (range.start - MIN_TIME) * PIXELS_PER_MINUTE}px`, height: `${(range.end - range.start) * PIXELS_PER_MINUTE}px` }} />
+                ))}
+              </div>
+              {stages.map(stage => {
+                const stageItems = processedSchedule.filter(item => item.stage === stage).sort((a,b) => a.parsedTime.start - b.parsedTime.start);
+                if (stageItems.length === 0) return null;
+                let lastEnd = MIN_TIME;
+                return (
+                  <div key={stage} className="w-[80vw] sm:w-[280px] flex-shrink-0 flex flex-col bg-white/60 backdrop-blur-sm rounded-xl shadow-sm border border-sky-100 h-fit min-h-full z-10 text-ellipsis">
+                    <div className={`px-3 py-1 font-bold flex items-center gap-1.5 sticky top-0 z-30 text-xs rounded-t-xl ${stageColorsMap[stage] || 'bg-gray-800 text-white'}`} style={{ height: `${STICKY_HEADER_HEIGHT}px` }}><MapPin size={14} /><span className="truncate">{stage}</span></div>
+                    <div className="p-1.5 flex-1 relative bg-transparent">
+                      {stageItems.map(item => {
+                        const gap = item.parsedTime.start - lastEnd; lastEnd = item.parsedTime.end;
+                        const isSel = selections[item.id];
+                        return (
+                          <React.Fragment key={item.id}>
+                            {gap > 0 && <div style={{ height: `${gap * PIXELS_PER_MINUTE}px` }} />}
+                            <button onClick={() => toggleSelection(item.id)} style={{ height: `${(item.parsedTime.end - item.parsedTime.start) * PIXELS_PER_MINUTE}px` }} className={`w-full text-left px-1.5 py-0 rounded-md flex items-center justify-between border overflow-hidden transition-all ${isSel ? `${stageColorsMap[stage]} shadow-md border-transparent` : 'bg-white border-gray-200 hover:border-sky-300'}`}>
+                              <div className="flex flex-col justify-center h-full w-full pr-1 overflow-hidden">
+                                <span className={`text-[9px] font-mono whitespace-nowrap leading-none mb-0.5 ${isSel ? 'text-white/90' : 'text-gray-500'}`}>{item.time}</span>
+                                <span className={`font-bold text-[13px] sm:text-[15px] leading-tight text-left truncate ${isSel ? 'text-white' : 'text-gray-900'}`}>{item.name}</span>
+                                {item.subName && (
+                                   <span className={`text-[8px] leading-tight text-left whitespace-normal break-words line-clamp-3 mt-0.5 ${isSel ? 'text-white/80' : 'text-gray-500'}`}>{item.subName}</span>
+                                )}
+                              </div>
+                              <div className="flex-shrink-0">{selections[item.id] === 'recommended' ? <Sun className="text-yellow-200 fill-yellow-200" size={14} /> : (isSel ? <CheckCircle2 className="text-white" size={14} /> : <Circle className="text-gray-300" size={14} />)}</div>
+                            </button>
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    function App() {
+      const [activeTab, setActiveTab] = useState('all');
+      const [selections, setSelections] = useState({}); 
+      const [songMemos, setSongMemos] = useState({}); 
+      const [gapMemos, setGapMemos] = useState({}); 
+      const [userName, setUserName] = useState('');
+      const [isGenerating, setIsGenerating] = useState(false);
+
+      const processedSchedule = useMemo(() => scheduleData.map(item => ({ ...item, parsedTime: parseTime(item.time) })), []);
+      const MIN_TIME = useMemo(() => Math.min(...processedSchedule.map(item => item.parsedTime.start)), [processedSchedule]);
+      const mySchedule = useMemo(() => processedSchedule.filter(s => selections[s.id]).sort((a, b) => a.parsedTime.start - b.parsedTime.start), [processedSchedule, selections]);
+      const recommendedCount = useMemo(() => Object.values(selections).filter(v => v === 'recommended').length, [selections]);
+
+      const busyRanges = useMemo(() => {
+        return Object.keys(selections).map(id => {
+            const item = processedSchedule.find(p => p.id === parseInt(id));
+            return item ? { ...item.parsedTime, stage: item.stage } : null;
+        }).filter(Boolean);
+      }, [selections, processedSchedule]);
+
+      const isNeedRest = useMemo(() => {
+          if (mySchedule.length < 2) return false;
+          let continuousTime = 0;
+          for (let i = 0; i < mySchedule.length; i++) {
+              const item = mySchedule[i];
+              const duration = item.parsedTime.end - item.parsedTime.start;
+              continuousTime += duration;
+              
+              if (i < mySchedule.length - 1) {
+                 const gap = mySchedule[i+1].parsedTime.start - item.parsedTime.end;
+                 if (gap >= 15) { 
+                     continuousTime = 0; // 15分以上休めたらリセット
+                 } else {
+                     continuousTime += gap; 
+                 }
+              }
+              if (continuousTime >= 150) { // 2.5時間(150分)以上連続
+                  return true;
+              }
+          }
+          return false;
+      }, [mySchedule]);
+
+      const toggleSelection = useCallback((id) => {
+        setSelections(prev => {
+          const next = { ...prev };
+          if (!prev[id]) next[id] = 'normal';
+          else if (prev[id] === 'normal') {
+            if (Object.values(prev).filter(v => v === 'recommended').length >= 5) {
+              delete next[id];
+            } else next[id] = 'recommended';
+          } else delete next[id];
+          return next;
+        });
+      }, []);
+
+      const onRemove = useCallback((id) => setSelections(prev => { const n = {...prev}; delete n[id]; return n; }), []);
+      const onSongChange = useCallback((id, val) => setSongMemos(prev => ({ ...prev, [id]: val })), []);
+      const onGapMemoChange = useCallback((id, val) => setGapMemos(prev => ({ ...prev, [id]: val })), []); 
+      
+      const handleTabChange = useCallback((tab) => { setActiveTab(tab); }, []);
+
+      const getScheduleWithGaps = useCallback(() => {
+          const elements = [];
+          mySchedule.forEach((item, i) => {
+              elements.push({ type: 'card', data: item });
+              const next = mySchedule[i+1];
+              if (next) {
+                  const minutes = next.parsedTime.start - item.parsedTime.end;
+                  if (minutes >= 15) {
+                      elements.push({ 
+                          type: 'gap', 
+                          id: `gap-${item.id}-${next.id}`, 
+                          minutes: minutes 
+                      });
+                  } else if (minutes >= 0 && item.stage !== next.stage) {
+                      // 移動時間警告 (10分以下で別ステージへの移動)
+                      if (minutes <= 10) {
+                         elements.push({
+                             type: 'move_warning',
+                             id: `warn-${item.id}-${next.id}`,
+                             minutes: minutes,
+                             from: item.stage.replace('ステージ',''),
+                             to: next.stage.replace('ステージ','')
+                         });
+                      }
+                  }
+              }
+          });
+          return elements;
+      }, [mySchedule]);
+
+      const handleDownload = async () => {
+        setIsGenerating(true);
+        await new Promise(r => setTimeout(r, 500));
+        
+        try {
+          const sourceElement = document.getElementById('my-schedule-content');
+          if (!sourceElement) return;
+
+          const exportWidth = 720; 
+          const exportHeight = 960; 
+          const headerHeight = 100; 
+          const marginVal = 13.33; 
+          const gapBetweenItems = 2; 
+          
+          const availableBodyHeight = exportHeight - headerHeight - (marginVal * 2);
+          const rowHeight = (availableBodyHeight - (9 * gapBetweenItems)) / 10; 
+
+          const wrapper = document.createElement('div');
+          wrapper.style.width = `${exportWidth}px`;
+          wrapper.style.height = `${exportHeight}px`;
+          wrapper.className = 'is-exporting'; 
+          wrapper.style.backgroundColor = '#f0f9ff'; // sky-50
+          wrapper.style.position = 'fixed';
+          wrapper.style.left = '-9999px';
+          wrapper.style.top = '0';
+          wrapper.style.display = 'flex';
+          wrapper.style.flexDirection = 'column';
+          wrapper.style.overflow = 'hidden';
+
+          const elements = getScheduleWithGaps();
+          const clone = sourceElement.cloneNode(true);
+          clone.style.width = '100%';
+          clone.style.height = '100%';
+          clone.style.paddingTop = '0px';
+
+          const clonedAllCards = Array.from(clone.querySelectorAll('.item-wrapper, .gap-wrapper'));
+
+          const headerArea = clone.querySelector('.header-content-area');
+          if (headerArea) {
+            headerArea.style.height = `${headerHeight}px`;
+            headerArea.style.minHeight = `${headerHeight}px`;
+            headerArea.style.backgroundColor = '#0ea5e9'; // sky-500
+            headerArea.style.border = 'none';
+            
+            headerArea.innerHTML = `
+              <div class="w-full flex flex-col items-center justify-center h-full">
+                <div class="flex items-center gap-3 mb-1">
+                  <span class="text-[28px] font-black text-white tracking-tighter">超NATSUZOME2026</span>
+                  <div class="px-2 py-1 bg-yellow-400 rounded flex items-center justify-center text-[12px] font-bold text-yellow-900 shadow-sm">7/5(日)</div>
+                </div>
+                <div class="flex items-center gap-1">
+                   <span class="text-[22px] font-black text-white">${userName || '名前'}</span>
+                   <span class="text-[18px] font-bold text-sky-100">のタイテ</span>
+                </div>
+              </div>
+            `;
+          }
+
+          const timelineContainer = clone.querySelector('.timeline-outer-container');
+          if (timelineContainer) {
+            timelineContainer.style.flex = '1';
+            timelineContainer.style.display = 'flex';
+            timelineContainer.style.flexDirection = 'row'; 
+            timelineContainer.style.gap = '10px';
+            timelineContainer.style.padding = `${marginVal}px 10px`;
+            timelineContainer.innerHTML = ''; 
+
+            const columnsData = elements.length > 10 ? [elements.slice(0, 10), elements.slice(10)] : [elements];
+
+            columnsData.forEach((colItems, colIdx) => {
+               const col = document.createElement('div');
+               col.style.flex = '1';
+               col.style.display = 'flex';
+               col.style.flexDirection = 'column';
+               col.style.gap = `${gapBetweenItems}px`; 
+               col.style.height = '100%';
+
+               colItems.forEach((el, elIdxInCol) => {
+                  const elWrapper = document.createElement('div');
+                  elWrapper.style.height = `${rowHeight}px`; 
+                  elWrapper.style.display = 'flex';
+                  elWrapper.style.flexDirection = 'column';
+
+                  const globalIdx = (colIdx * 10) + elIdxInCol;
+                  const itemClone = clonedAllCards[globalIdx];
+
+                  if (el.type === 'card' && itemClone) {
+                      const isRec = selections[el.data.id] === 'recommended';
+                      itemClone.style.height = '100%';
+                      itemClone.style.flex = '1';
+                      const inner = itemClone.querySelector('.card-inner');
+                      if(inner) {
+                          inner.style.height = '100%';
+                          inner.style.border = '1px solid #e5e7eb';
+                          inner.style.position = 'relative';
+                          if (isRec) {
+                            inner.style.background = 'linear-gradient(135deg, #fefce8 0%, #ffffff 100%)';
+                            const recText = document.createElement('div');
+                            recText.textContent = '絶対見る';
+                            recText.style.position = 'absolute';
+                            recText.style.right = '4px'; recText.style.top = '0'; recText.style.bottom = '0';
+                            recText.style.display = 'flex'; recText.style.alignItems = 'center';
+                            recText.style.writingMode = 'vertical-rl';
+                            recText.style.fontSize = '8px'; recText.style.fontWeight = '900';
+                            recText.style.color = '#f97316'; recText.style.letterSpacing = '1px';
+                            recText.style.transform = 'translateY(6px)';
+                            inner.appendChild(recText);
+                          } else { inner.style.background = '#ffffff'; }
+                      }
+                      const body = itemClone.querySelector('.image-card-body');
+                      if(body) {
+                        body.style.padding = '2px 6px'; body.style.height = '100%';
+                        body.style.borderLeft = `4px solid ${stageHexColorsMap[el.data.stage] || '#000'}`;
+                        body.style.display = 'flex'; body.style.alignItems = 'center';
+                      }
+                      const leftCol = body?.querySelector('.left-col-meta');
+                      if(leftCol) {
+                          leftCol.style.width = '60px'; leftCol.style.marginRight = '4px';
+                          leftCol.style.transform = 'translateY(-8px)';
+                          const timeDiv = leftCol.querySelector('.time-container');
+                          if(timeDiv) { timeDiv.style.backgroundColor = 'transparent'; timeDiv.style.padding = '0'; timeDiv.style.marginBottom = '0'; }
+                          const stBadge = leftCol.querySelector('.stage-badge');
+                          if(stBadge) {
+                              stBadge.style.backgroundColor = 'transparent'; stBadge.style.borderRadius = '0';
+                              stBadge.style.padding = '0'; stBadge.style.textAlign = 'center';
+                              stBadge.style.color = stageHexColorsMap[el.data.stage] || '#000000';
+                              const span = stBadge.querySelector('span');
+                              if(span) {
+                                  span.textContent = el.data.stage.replace('ステージ', '');
+                                  span.style.fontWeight = '900'; span.style.fontSize = '11.5px';
+                                  span.style.lineHeight = '1.5'; span.style.display = 'block';
+                                  span.style.paddingBottom = '2px'; span.style.overflow = 'visible'; 
+                              }
+                          }
+                      }
+                      const centerCol = body?.querySelector('.center-col-name');
+                      if(centerCol) {
+                          centerCol.style.alignItems = 'center'; centerCol.style.justifyContent = 'center';
+                          centerCol.style.textAlign = 'center'; centerCol.style.flex = '1';
+                          centerCol.style.overflow = 'visible'; 
+                          centerCol.style.transform = isRec ? 'translateY(2px)' : 'translateY(-2px)';
+                          const nameTxt = centerCol.querySelector('.two-col-group-name');
+                          if(nameTxt) {
+                              const len = el.data.name.length;
+                              nameTxt.style.fontSize = len > 15 ? '13px' : len > 10 ? '15px' : '18px';
+                              nameTxt.style.fontWeight = '900'; nameTxt.style.lineHeight = '1.2';
+                              nameTxt.style.textAlign = 'center'; nameTxt.style.whiteSpace = 'normal';
+                              const spans = nameTxt.querySelectorAll('span');
+                              if (spans.length > 1) {
+                                  spans[1].style.fontSize = '8px';
+                                  spans[1].style.fontWeight = 'normal';
+                                  spans[1].style.lineHeight = '1.1';
+                                  spans[1].style.marginTop = '2px';
+                              }
+                          }
+                          const songCont = centerCol.querySelector('.song-info-container');
+                          if(songCont) {
+                            songCont.style.marginTop = '4px'; songCont.style.justifyContent = 'center';
+                            songCont.style.alignItems = 'center'; songCont.style.display = 'flex';
+                            const icon = songCont.querySelector('.song-decoration-icon');
+                            if(icon) icon.style.transform = 'translateY(2px)';
+                            const memoSpan = songCont.querySelector('.song-memo-text-node');
+                            if (memoSpan) {
+                                memoSpan.style.fontSize = '10px'; memoSpan.style.lineHeight = '1.5'; 
+                                memoSpan.style.display = 'inline-block'; memoSpan.style.paddingBottom = '4px'; 
+                                memoSpan.textContent = songMemos[el.data.id] || "";
+                            }
+                          }
+                      }
+                      itemClone.querySelector('button[aria-label="削除"]')?.remove();
+                      itemClone.querySelector('.absolute.top-1.right-1')?.remove();
+                      itemClone.querySelector('.rec-sidebar')?.remove();
+                      elWrapper.appendChild(itemClone);
+                  } else if (el.type === 'gap' && itemClone) {
+                      itemClone.style.height = '100%';
+                      itemClone.style.flex = '1';
+                      const inner = itemClone.querySelector('.card-inner-gap');
+                      if (inner) {
+                          inner.style.height = '100%';
+                          inner.style.display = 'flex';
+                          inner.style.flexDirection = 'column';
+                          inner.style.alignItems = 'center';
+                          inner.style.justifyContent = 'center';
+                          inner.style.backgroundColor = '#e0f2fe'; // sky-100
+                          inner.style.borderRadius = '8px';
+                          inner.style.border = '1px solid #bae6fd'; // sky-200
+                          const memoArea = inner.querySelector('.gap-memo-display');
+                          if(memoArea) {
+                              memoArea.style.fontSize = '11px';
+                              memoArea.style.fontWeight = '900';
+                              memoArea.style.color = '#0284c7'; // sky-600
+                              memoArea.textContent = gapMemos[el.id] || "";
+                          }
+                          inner.querySelector('input')?.remove();
+                      }
+                      elWrapper.appendChild(itemClone);
+                  } else if (el.type === 'move_warning' && itemClone) {
+                      itemClone.style.height = '100%';
+                      itemClone.style.flex = '1';
+                      const inner = itemClone.querySelector('.move-warning-inner');
+                      if (inner) {
+                          inner.style.height = '100%';
+                          inner.style.display = 'flex';
+                          inner.style.alignItems = 'center';
+                          inner.style.justifyContent = 'center';
+                          inner.style.backgroundColor = '#fee2e2'; // red-50
+                          inner.style.borderRadius = '4px';
+                          inner.style.border = '1px dashed #ef4444';
+                          const memoArea = inner.querySelector('.warning-text');
+                          if(memoArea) {
+                              memoArea.style.fontSize = '9px';
+                              memoArea.style.fontWeight = '900';
+                              memoArea.style.color = '#b91c1c';
+                          }
+                      }
+                      elWrapper.appendChild(itemClone);
+                  }
+                  col.appendChild(elWrapper);
+               });
+               
+               if(colItems.length < 10) {
+                   for(let i=0; i < (10 - colItems.length); i++){
+                       const pad = document.createElement('div');
+                       pad.style.height = `${rowHeight}px`;
+                       col.appendChild(pad);
+                   }
+               }
+               timelineContainer.appendChild(col);
+            });
+          }
+
+          wrapper.appendChild(clone);
+          document.body.appendChild(wrapper);
+
+          await new Promise(r => setTimeout(r, 200));
+
+          const canvas = await html2canvas(wrapper, { 
+            scale: 2, 
+            useCORS: true, 
+            backgroundColor: '#f0f9ff', 
+            width: exportWidth, 
+            height: exportHeight, 
+            logging: false 
+          });
+          document.body.removeChild(wrapper);
+          const url = canvas.toDataURL('image/png');
+          const a = document.createElement('a'); 
+          a.href = url; 
+          a.download = `natsuzome_2026_0705_timetable.png`; 
+          a.click();
+        } catch (error) { console.error('画像生成エラー:', error); } finally { setIsGenerating(false); }
+      };
+
+      return (
+        <div className="h-screen flex flex-col overflow-hidden text-gray-900 font-sans">
+          <header className="bg-white px-4 py-2 shadow-sm z-50 flex-none border-b border-sky-100">
+            <h1 className="flex flex-row items-center justify-center gap-2 text-sky-600 h-10">
+              <Sun size={18} className="text-yellow-400 fill-yellow-400" />
+              <span className="text-sm sm:text-base font-black tracking-tight whitespace-nowrap">超NATSUZOME2026</span>
+              <div className="px-1.5 py-0.5 text-[10px] font-bold text-yellow-800 bg-yellow-100 rounded border border-yellow-200 whitespace-nowrap shadow-sm">7/5(日)</div>
+            </h1>
+          </header>
+
+          <main className="flex-1 overflow-hidden pb-16">
+            {activeTab === 'all' ? (
+              <AllStageTimetable processedSchedule={processedSchedule} selections={selections} toggleSelection={toggleSelection} recommendedCount={recommendedCount} busyRanges={busyRanges} MIN_TIME = {MIN_TIME} />
+            ) : (
+              <div className={`mx-auto pb-24 h-full overflow-y-auto w-full scrollbar-visible`}>
+                <div className="flex flex-col sm:flex-row items-center justify-center p-2 mb-2 mt-2 mx-auto max-w-xl">
+                  <button onClick={handleDownload} disabled={isGenerating} className="flex items-center justify-center gap-2 px-6 py-3 bg-sky-500 text-white text-sm font-bold rounded-xl hover:bg-sky-600 disabled:bg-sky-300 transition-colors shadow-lg shadow-sky-500/30 w-full sm:w-auto active:scale-95">
+                    {isGenerating ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}{isGenerating ? '生成中...' : '画像を保存'}
+                  </button>
+                </div>
+                
+                <div id="my-schedule-content" className="bg-sky-50 flex flex-col w-full h-fit relative">
+                  {/* ヘッダーエリア */}
+                  <div className="bg-sky-500 border-b border-sky-400 shrink-0 header-content-area overflow-hidden py-4 text-center shadow-inner">
+                    <div className="flex flex-col items-center justify-center gap-2 w-full px-1">
+                       <div className="flex items-center gap-1.5 shrink-0 h-6">
+                         <Sun size={16} className="text-yellow-300 fill-yellow-300" />
+                         <h2 className="text-[14px] sm:text-[16px] font-black text-white tracking-tight m-0 whitespace-nowrap export-text-lift drop-shadow-sm">超NATSUZOME2026</h2>
+                         <div className="px-1.5 py-0 bg-yellow-400 rounded-sm flex items-center justify-center h-4.5 translate-y-[1px] text-[9px] sm:text-[10px] font-bold text-yellow-900 shadow-sm">7/5(日)</div>
+                       </div>
+                       <div className="name-input-container border-b-2 border-sky-200 px-1 flex items-center h-7 min-w-[120px] justify-center font-sans font-bold">
+                         <input type="text" placeholder="名前を入力" value={userName} onChange={(e) => setUserName(e.target.value)} className="name-input-field text-[14px] font-bold text-center pr-0.5 text-white bg-transparent w-[80px] focus:outline-none placeholder-sky-200" maxLength="15" />
+                         <span className="text-[12px] font-bold text-sky-100 whitespace-nowrap flex items-center h-full"> のタイテ</span>
+                       </div>
+                    </div>
+                  </div>
+
+                  {/* 休憩アラート（画像出力時には無視する） */}
+                  {isNeedRest && !isGenerating && (
+                    <div className="bg-yellow-100 border-b border-yellow-200 p-2 flex items-center justify-center gap-2 shadow-sm z-10" data-html2canvas-ignore>
+                      <Droplets size={16} className="text-blue-500 animate-bounce" />
+                      <span className="text-xs font-bold text-yellow-800">2.5時間以上連続です！水分補給を忘れずに！</span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col items-center py-4 px-2 timeline-outer-container">
+                    <div className="flex flex-col gap-2 w-full max-w-xl mx-auto">
+                      {getScheduleWithGaps().map((el) => {
+                        if (el.type === 'card') {
+                          return (
+                            <TimetableCard 
+                              key={el.data.id} item={el.data} selections={selections}
+                              songMemo={songMemos[el.data.id] || ''}
+                              onSongChange={onSongChange} onRemove={onRemove} isGenerating={isGenerating}
+                            />
+                          );
+                        } else if (el.type === 'gap') {
+                          return (
+                            <div key={el.id} className="gap-wrapper w-full h-full">
+                                <div className="card-inner-gap bg-sky-100/80 border border-sky-200 rounded-xl p-2 flex flex-col items-center justify-center min-h-[50px] shadow-sm">
+                                    <div className="flex items-center gap-1.5 gap-label mb-1">
+                                        <Droplets size={14} className="text-sky-500" />
+                                        <span className="text-[11px] font-bold text-sky-700">{el.minutes}分 空き</span>
+                                    </div>
+                                    {!isGenerating ? (
+                                        <input 
+                                            type="text" 
+                                            placeholder="💧水分補給 / 📸特典会" 
+                                            value={gapMemos[el.id] || ''}
+                                            onChange={(e) => onGapMemoChange(el.id, e.target.value)}
+                                            className="w-full bg-white/70 border border-sky-200 rounded px-2 py-1 text-[11px] font-bold text-center focus:outline-none focus:border-sky-400 placeholder-gray-400 text-sky-900"
+                                        />
+                                    ) : (
+                                        <span className="text-[11px] font-black text-sky-800 gap-memo-display">{gapMemos[el.id] || ''}</span>
+                                    )}
+                                </div>
+                            </div>
+                          );
+                        } else if (el.type === 'move_warning') {
+                          return (
+                            <div key={el.id} className="gap-wrapper w-full h-full my-0.5">
+                                <div className="move-warning-inner bg-red-50 border border-red-300 border-dashed rounded-lg py-1 px-2 flex items-center justify-center min-h-[30px]">
+                                    <div className="flex items-center gap-1">
+                                        <Footprints size={12} className="text-red-500 animate-pulse" />
+                                        <span className="text-[10px] font-bold text-red-700 warning-text">
+                                          移動ダッシュ！{el.from} ➔ {el.to} ({el.minutes}分)
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                          );
+                        }
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </main>
+          <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-sky-100 pb-safe z-50">
+            <div className="max-w-lg mx-auto flex h-16">
+              <button onClick={() => handleTabChange('all')} className={`flex-1 py-3 flex flex-col items-center justify-center gap-0.5 transition-colors ${activeTab === 'all' ? 'text-sky-500' : 'text-gray-400 hover:text-gray-600'}`}><ListTodo size={18} /><span className="text-[10px] font-bold">全ステージ一覧</span></button>
+              <button onClick={() => handleTabChange('mine')} className={`flex-1 py-3 flex flex-col items-center justify-center gap-0.5 transition-colors relative ${activeTab === 'mine' ? 'text-sky-500' : 'text-gray-400 hover:text-gray-600'}`}><div className="relative"><CalendarRange size={18} />{Object.keys(selections).length > 0 && <span className="absolute -top-1 -right-2 bg-red-500 text-white text-[9px] font-bold w-3.5 h-3.5 rounded-full flex items-center justify-center">{Object.keys(selections).length}</span>}</div><span className="text-[10px] font-bold">マイスケジュール</span></button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const startApp = () => {
+      const rootElement = document.getElementById('root');
+      if (rootElement) {
+        try {
+          createRoot(rootElement).render(<App />);
+        } catch (e) {
+          console.error("React render error:", e);
+        }
+      }
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startApp);
+    } else {
+      startApp();
+    }
+  </script>
+</body>
+</html>
