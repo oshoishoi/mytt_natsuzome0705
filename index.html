@@ -59,16 +59,6 @@
       text-rendering: auto;
       -webkit-font-smoothing: antialiased;
     }
-    .is-exporting .card-inner {
-      border-radius: 12px !important;
-      border: 1px solid #e5e7eb !important;
-      box-shadow: none !important;
-    }
-
-    .is-exporting .rec-sidebar {
-      display: none !important;
-    }
-
     .font-handwritten {
       font-family: 'Zen Maru Gothic', sans-serif;
       font-weight: 900;
@@ -86,12 +76,40 @@
     const STICKY_HEADER_HEIGHT = 24;
     const PIXELS_PER_MINUTE = 3;
 
+    // --- ローカルストレージ連動フック ---
+    const useLocalStorage = (key, initialValue) => {
+      const [storedValue, setStoredValue] = useState(() => {
+        try {
+          const item = window.localStorage.getItem(key);
+          return item ? JSON.parse(item) : initialValue;
+        } catch (error) {
+          console.warn("localStorageの読み込みに失敗しました:", error);
+          return initialValue;
+        }
+      });
+
+      const setValue = useCallback((value) => {
+        setStoredValue(prev => {
+          // Reactの最新状態（prev）を確実に取得して更新漏れを防ぐ
+          const valueToStore = value instanceof Function ? value(prev) : value;
+          try {
+            window.localStorage.setItem(key, JSON.stringify(valueToStore));
+          } catch (error) {
+            // プレビュー環境などでの書き込みエラーは無視
+          }
+          return valueToStore;
+        });
+      }, [key]);
+
+      return [storedValue, setValue];
+    };
+
     function parseTime(timeStr) {
-      if (!timeStr) return { start: 0, end: 0 };
+      if (!timeStr || typeof timeStr !== 'string' || !timeStr.includes('-')) return { start: 0, end: 0 };
       const parts = timeStr.split('-');
       const parseHM = (hm) => {
         const [h, m] = hm.split(':').map(Number);
-        return h * 60 + m;
+        return (h || 0) * 60 + (m || 0);
       };
       return { start: parseHM(parts[0]), end: parseHM(parts[1]) };
     }
@@ -326,24 +344,17 @@
       "BAKUステージ": "border-yellow-400"
     };
 
-    const TimetableCard = React.memo(({ item, selections, songMemo, onSongChange, onRemove, isGenerating }) => {
+    const TimetableCard = React.memo(({ item, selections, songMemo, onSongChange, onRemove }) => {
       const isRecommended = selections[item.id] === 'recommended';
       const borderColor = stageBorderColorsMap[item.stage] || 'border-gray-800';
       const badgeColor = stageColorsMap[item.stage] || 'bg-gray-800 text-white';
-
-      const getDynamicFontSize = (name) => {
-          if (!isGenerating) return {};
-          if (name.length > 15) return { fontSize: '13px' };
-          if (name.length > 10) return { fontSize: '15px' };
-          return { fontSize: '18px' };
-      };
 
       return (
         <div className="item-wrapper relative flex flex-col w-full h-full">
           <div className={`card-inner rounded-xl flex flex-row relative border border-gray-200 shadow-sm overflow-hidden min-h-[60px] transition-all flex-1
             ${isRecommended ? 'bg-gradient-to-br from-white via-white to-yellow-50/50' : 'bg-white'}`}>
 
-            {isRecommended && !isGenerating && (
+            {isRecommended && (
               <div className="rec-sidebar w-5 sm:w-6 bg-gradient-to-b from-yellow-200 via-sky-100 to-white flex flex-col items-center justify-start py-1.5 shrink-0 border-r border-yellow-300/50">
                  <div className="w-3.5 h-3.5 bg-white/90 rounded-full flex items-center justify-center mb-1 shadow-sm"><Sun size={9} className="text-orange-500 fill-orange-500" /></div>
                  <div className="writing-vertical flex items-center justify-center font-handwritten">
@@ -353,7 +364,7 @@
             )}
 
             <div className={`image-card-body flex-1 p-1.5 sm:p-2 flex flex-row items-center border-l-4 ${borderColor} min-w-0 h-full relative`}>
-               <div className={`left-col-meta flex flex-col items-center shrink-0 ${isGenerating ? 'w-[60px]' : 'w-[70px] sm:w-[90px]'} mr-1.5 sm:mr-2`}>
+               <div className={`left-col-meta flex flex-col items-center shrink-0 w-[70px] sm:w-[90px] mr-1.5 sm:mr-2`}>
                   <div className="px-1 py-0.5 rounded bg-sky-50/80 mb-0.5 w-full text-center time-container">
                     <span className="export-text-lift font-mono font-bold text-[8.5px] sm:text-[10px] leading-none text-sky-800 whitespace-nowrap">{item.time}</span>
                   </div>
@@ -368,7 +379,6 @@
                   <div 
                     className={`font-bold export-text-lift two-col-group-name text-gray-900 text-left w-full ${isRecommended ? 'font-black' : ''}`}
                     style={{ 
-                      ...getDynamicFontSize(item.name), 
                       lineHeight: '1.2',
                       textAlign: 'center',
                       display: 'flex',
@@ -385,29 +395,19 @@
                   </div>
                   {isRecommended && (
                     <div className="song-info-container flex items-center gap-1 mt-0.5 overflow-hidden justify-center">
-                       <Camera size={isGenerating ? 7 : 8} className="text-sky-400 shrink-0 song-decoration-icon" />
-                       {!isGenerating ? (
-                         <input 
-                           type="text" 
-                           placeholder="メモ(特典会など)" 
-                           value={songMemo} 
-                           onChange={(e) => onSongChange(item.id, e.target.value)} 
-                           className="song-input-field text-[8.5px] font-bold bg-transparent w-full focus:outline-none placeholder-gray-300 text-sky-900 leading-none" 
-                         />
-                       ) : (
-                         <span className="text-[10px] font-bold text-sky-700 truncate leading-none song-memo-text-node">{songMemo}</span>
-                       )}
+                       <Camera size={8} className="text-sky-400 shrink-0 song-decoration-icon" />
+                       <input 
+                         type="text" 
+                         placeholder="メモ(特典会など)" 
+                         value={songMemo} 
+                         onChange={(e) => onSongChange(item.id, e.target.value)} 
+                         className="song-input-field text-[8.5px] font-bold bg-transparent w-full focus:outline-none placeholder-gray-300 text-sky-900 leading-none" 
+                       />
                     </div>
                   )}
                </div>
                
-               {isGenerating && isRecommended && (
-                 <div className="absolute top-1 right-1 text-orange-500">
-                   <Sun size={8} className="fill-orange-500" />
-                 </div>
-               )}
-
-               {!isGenerating && <button onClick={() => onRemove(item.id)} className="shrink-0 p-1 text-gray-300 hover:text-red-500 transition-colors ml-1" aria-label="削除"><span className="text-[12px] font-bold">×</span></button>}
+               <button onClick={() => onRemove(item.id)} className="shrink-0 p-1 text-gray-300 hover:text-red-500 transition-colors ml-1" aria-label="削除"><span className="text-[12px] font-bold">×</span></button>
             </div>
           </div>
         </div>
@@ -475,12 +475,141 @@
       );
     };
 
+    const ExportCard = ({ el, songMemos, gapMemos, selections }) => {
+      if (el.type === 'card') {
+        const item = el.data;
+        const isRec = selections[item.id] === 'recommended';
+        return (
+          <div style={{ height: '100%', flex: 1, border: '1px solid #e5e7eb', borderRadius: '12px', background: isRec ? 'linear-gradient(135deg, #fefce8 0%, #ffffff 100%)' : '#ffffff', position: 'relative', display: 'flex', overflow: 'hidden' }}>
+            {isRec && (
+              /* 確実な縦書き表示のため writing-vertical クラスと textOrientation を付与 */
+              <div className="writing-vertical" style={{ position: 'absolute', right: '4px', top: 0, bottom: 0, display: 'flex', alignItems: 'center', writingMode: 'vertical-rl', textOrientation: 'upright', fontSize: '8px', fontWeight: 900, color: '#f97316', letterSpacing: '1px', transform: 'translateY(6px)' }}>
+                絶対見る
+              </div>
+            )}
+            <div style={{ padding: '2px 6px', borderLeft: `4px solid ${stageHexColorsMap[item.stage] || '#000'}`, display: 'flex', alignItems: 'center', flex: 1, height: '100%' }}>
+              <div style={{ width: '60px', marginRight: '4px', transform: 'translateY(-8px)', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <div style={{ fontSize: '10px', fontWeight: 'bold', color: '#075985' }}>{item.time}</div>
+                <div style={{ color: stageHexColorsMap[item.stage], fontWeight: 900, fontSize: '11.5px', lineHeight: 1.5, paddingBottom: '2px' }}>
+                  {item.stage.replace('ステージ', '')}
+                </div>
+              </div>
+              <div style={{ flex: 1, textAlign: 'center', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', transform: isRec ? 'translateY(2px)' : 'translateY(-2px)' }}>
+                <div style={{ fontSize: item.name.length > 15 ? '13px' : item.name.length > 10 ? '15px' : '18px', fontWeight: 900, lineHeight: 1.2 }}>
+                  {item.name}
+                  {item.subName && (
+                    <span style={{ display: 'block', fontSize: '8px', fontWeight: 'normal', lineHeight: 1.1, marginTop: '2px' }}>{item.subName}</span>
+                  )}
+                </div>
+                {isRec && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: '4px' }}>
+                    <Camera size={7} className="text-sky-400" style={{ transform: 'translateY(2px)', marginRight: '2px' }} />
+                    <span style={{ fontSize: '10px', lineHeight: 1.5, color: '#0369a1', fontWeight: 'bold' }}>{songMemos[item.id] || ''}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      } else if (el.type === 'gap') {
+        return (
+          <div style={{ height: '100%', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', backgroundColor: '#e0f2fe', borderRadius: '8px', border: '1px solid #bae6fd' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+              <Droplets size={14} className="text-sky-500" />
+              <span style={{ fontSize: '11px', fontWeight: 'bold', color: '#0369a1' }}>{el.minutes}分 空き</span>
+            </div>
+            <span style={{ fontSize: '11px', fontWeight: 900, color: '#0284c7' }}>{gapMemos[el.id] || ''}</span>
+          </div>
+        );
+      } else if (el.type === 'move_warning') {
+        return (
+          <div style={{ height: '100%', padding: '2px 0', flex: 1 }}>
+            <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fee2e2', borderRadius: '4px', border: '1px dashed #ef4444' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <Footprints size={12} className="text-red-500" />
+                <span style={{ fontSize: '10px', fontWeight: 900, color: '#b91c1c' }}>
+                  移動ダッシュ！{el.from} ➔ {el.to} ({el.minutes}分)
+                </span>
+              </div>
+            </div>
+          </div>
+        );
+      }
+      return null;
+    };
+
+    const ExportContainer = ({ userName, elements, gapMemos, songMemos, selections }) => {
+      const totalElements = elements.length;
+      let itemsPerColumn = 10;
+      if (totalElements > 20) {
+          itemsPerColumn = Math.ceil(totalElements / 2);
+      }
+      let columnsData = [];
+      if (totalElements <= itemsPerColumn) {
+          columnsData = [elements];
+      } else {
+          columnsData = [elements.slice(0, itemsPerColumn), elements.slice(itemsPerColumn)];
+      }
+
+      const rowHeight = 82;
+      const gapBetweenItems = 2;
+      const headerHeight = 100;
+      const marginVal = 13.33;
+      const availableBodyHeight = (itemsPerColumn * rowHeight) + ((itemsPerColumn - 1) * gapBetweenItems);
+      const exportHeight = headerHeight + (marginVal * 2) + availableBodyHeight;
+
+      return (
+        <div 
+          id="export-container" 
+          className="is-exporting font-handwritten"
+          style={{ 
+            width: '720px', 
+            height: `${exportHeight}px`, 
+            backgroundColor: '#f0f9ff',
+            display: 'flex',
+            flexDirection: 'column',
+            position: 'fixed',
+            left: '-9999px',
+            top: 0
+          }}
+        >
+          <div style={{ height: `${headerHeight}px`, minHeight: `${headerHeight}px`, backgroundColor: '#0ea5e9' }} className="flex flex-col items-center justify-center">
+            <div className="flex items-center gap-3 mb-1">
+              <span className="text-[28px] font-black text-white tracking-tighter">超NATSUZOME2026</span>
+              <div className="px-2 py-1 bg-yellow-400 rounded flex items-center justify-center text-[12px] font-bold text-yellow-900 shadow-sm">7/5(日)</div>
+            </div>
+            <div className="flex items-center gap-1">
+              <span className="text-[22px] font-black text-white">{userName || '名前'}</span>
+              <span className="text-[18px] font-bold text-sky-100">のタイテ</span>
+            </div>
+          </div>
+          <div style={{ flex: 1, display: 'flex', gap: '10px', padding: `${marginVal}px 10px` }}>
+            {columnsData.map((colItems, colIdx) => (
+              <div key={colIdx} style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: `${gapBetweenItems}px` }}>
+                {colItems.map((el, idx) => (
+                  <div key={idx} style={{ height: `${rowHeight}px`, display: 'flex', flexDirection: 'column' }}>
+                     <ExportCard el={el} songMemos={songMemos} gapMemos={gapMemos} selections={selections} />
+                  </div>
+                ))}
+                {/* 空き埋め */}
+                {Array.from({ length: itemsPerColumn - colItems.length }).map((_, i) => (
+                  <div key={`pad-${i}`} style={{ height: `${rowHeight}px` }} />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    };
+
     function App() {
       const [activeTab, setActiveTab] = useState('all');
-      const [selections, setSelections] = useState({}); 
-      const [songMemos, setSongMemos] = useState({}); 
-      const [gapMemos, setGapMemos] = useState({}); 
-      const [userName, setUserName] = useState('');
+      
+      const [selections, setSelections] = useLocalStorage('natsuzome_selections', {}); 
+      const [songMemos, setSongMemos] = useLocalStorage('natsuzome_songMemos', {}); 
+      const [gapMemos, setGapMemos] = useLocalStorage('natsuzome_gapMemos', {}); 
+      const [userName, setUserName] = useLocalStorage('natsuzome_userName', '');
+      
       const [isGenerating, setIsGenerating] = useState(false);
 
       const processedSchedule = useMemo(() => scheduleData.map(item => ({ ...item, parsedTime: parseTime(item.time) })), []);
@@ -529,7 +658,7 @@
           } else delete next[id];
           return next;
         });
-      }, []);
+      }, []); 
 
       const onRemove = useCallback((id) => setSelections(prev => { const n = {...prev}; delete n[id]; return n; }), []);
       const onSongChange = useCallback((id, val) => setSongMemos(prev => ({ ...prev, [id]: val })), []);
@@ -569,259 +698,40 @@
 
       const handleDownload = async () => {
         setIsGenerating(true);
-        await new Promise(r => setTimeout(r, 500));
         
         try {
-          const sourceElement = document.getElementById('my-schedule-content');
-          if (!sourceElement) return;
-
-          const exportWidth = 720; 
-          const exportHeight = 960; 
-          const headerHeight = 100; 
-          const marginVal = 13.33; 
-          const gapBetweenItems = 2; 
+          await document.fonts.ready;
+          await new Promise(r => setTimeout(r, 150)); // DOMレンダリングの安定を待機
           
-          const availableBodyHeight = exportHeight - headerHeight - (marginVal * 2);
-          const rowHeight = (availableBodyHeight - (9 * gapBetweenItems)) / 10; 
+          const target = document.getElementById('export-container');
+          if (!target) return;
 
-          const wrapper = document.createElement('div');
-          wrapper.style.width = `${exportWidth}px`;
-          wrapper.style.height = `${exportHeight}px`;
-          wrapper.className = 'is-exporting'; 
-          wrapper.style.backgroundColor = '#f0f9ff'; // sky-50
-          wrapper.style.position = 'fixed';
-          wrapper.style.left = '-9999px';
-          wrapper.style.top = '0';
-          wrapper.style.display = 'flex';
-          wrapper.style.flexDirection = 'column';
-          wrapper.style.overflow = 'hidden';
+          // スマホ環境のメモリ制限を考慮して最大2倍までに制御
+          const scale = Math.min(window.devicePixelRatio || 2, 2);
 
-          const elements = getScheduleWithGaps();
-          const clone = sourceElement.cloneNode(true);
-          clone.style.width = '100%';
-          clone.style.height = '100%';
-          clone.style.paddingTop = '0px';
-
-          const clonedAllCards = Array.from(clone.querySelectorAll('.item-wrapper, .gap-wrapper'));
-
-          const headerArea = clone.querySelector('.header-content-area');
-          if (headerArea) {
-            headerArea.style.height = `${headerHeight}px`;
-            headerArea.style.minHeight = `${headerHeight}px`;
-            headerArea.style.backgroundColor = '#0ea5e9'; // sky-500
-            headerArea.style.border = 'none';
-            
-            headerArea.innerHTML = `
-              <div class="w-full flex flex-col items-center justify-center h-full">
-                <div class="flex items-center gap-3 mb-1">
-                  <span class="text-[28px] font-black text-white tracking-tighter">超NATSUZOME2026</span>
-                  <div class="px-2 py-1 bg-yellow-400 rounded flex items-center justify-center text-[12px] font-bold text-yellow-900 shadow-sm">7/5(日)</div>
-                </div>
-                <div class="flex items-center gap-1">
-                   <span class="text-[22px] font-black text-white">${userName || '名前'}</span>
-                   <span class="text-[18px] font-bold text-sky-100">のタイテ</span>
-                </div>
-              </div>
-            `;
-          }
-
-          const timelineContainer = clone.querySelector('.timeline-outer-container');
-          if (timelineContainer) {
-            timelineContainer.style.flex = '1';
-            timelineContainer.style.display = 'flex';
-            timelineContainer.style.flexDirection = 'row'; 
-            timelineContainer.style.gap = '10px';
-            timelineContainer.style.padding = `${marginVal}px 10px`;
-            timelineContainer.innerHTML = ''; 
-
-            const columnsData = elements.length > 10 ? [elements.slice(0, 10), elements.slice(10)] : [elements];
-
-            columnsData.forEach((colItems, colIdx) => {
-               const col = document.createElement('div');
-               col.style.flex = '1';
-               col.style.display = 'flex';
-               col.style.flexDirection = 'column';
-               col.style.gap = `${gapBetweenItems}px`; 
-               col.style.height = '100%';
-
-               colItems.forEach((el, elIdxInCol) => {
-                  const elWrapper = document.createElement('div');
-                  elWrapper.style.height = `${rowHeight}px`; 
-                  elWrapper.style.display = 'flex';
-                  elWrapper.style.flexDirection = 'column';
-
-                  const globalIdx = (colIdx * 10) + elIdxInCol;
-                  const itemClone = clonedAllCards[globalIdx];
-
-                  if (el.type === 'card' && itemClone) {
-                      const isRec = selections[el.data.id] === 'recommended';
-                      itemClone.style.height = '100%';
-                      itemClone.style.flex = '1';
-                      const inner = itemClone.querySelector('.card-inner');
-                      if(inner) {
-                          inner.style.height = '100%';
-                          inner.style.border = '1px solid #e5e7eb';
-                          inner.style.position = 'relative';
-                          if (isRec) {
-                            inner.style.background = 'linear-gradient(135deg, #fefce8 0%, #ffffff 100%)';
-                            const recText = document.createElement('div');
-                            recText.textContent = '絶対見る';
-                            recText.style.position = 'absolute';
-                            recText.style.right = '4px'; recText.style.top = '0'; recText.style.bottom = '0';
-                            recText.style.display = 'flex'; recText.style.alignItems = 'center';
-                            recText.style.writingMode = 'vertical-rl';
-                            recText.style.fontSize = '8px'; recText.style.fontWeight = '900';
-                            recText.style.color = '#f97316'; recText.style.letterSpacing = '1px';
-                            recText.style.transform = 'translateY(6px)';
-                            inner.appendChild(recText);
-                          } else { inner.style.background = '#ffffff'; }
-                      }
-                      const body = itemClone.querySelector('.image-card-body');
-                      if(body) {
-                        body.style.padding = '2px 6px'; body.style.height = '100%';
-                        body.style.borderLeft = `4px solid ${stageHexColorsMap[el.data.stage] || '#000'}`;
-                        body.style.display = 'flex'; body.style.alignItems = 'center';
-                      }
-                      const leftCol = body?.querySelector('.left-col-meta');
-                      if(leftCol) {
-                          leftCol.style.width = '60px'; leftCol.style.marginRight = '4px';
-                          leftCol.style.transform = 'translateY(-8px)';
-                          const timeDiv = leftCol.querySelector('.time-container');
-                          if(timeDiv) { timeDiv.style.backgroundColor = 'transparent'; timeDiv.style.padding = '0'; timeDiv.style.marginBottom = '0'; }
-                          const stBadge = leftCol.querySelector('.stage-badge');
-                          if(stBadge) {
-                              stBadge.style.backgroundColor = 'transparent'; stBadge.style.borderRadius = '0';
-                              stBadge.style.padding = '0'; stBadge.style.textAlign = 'center';
-                              stBadge.style.color = stageHexColorsMap[el.data.stage] || '#000000';
-                              const span = stBadge.querySelector('span');
-                              if(span) {
-                                  span.textContent = el.data.stage.replace('ステージ', '');
-                                  span.style.fontWeight = '900'; span.style.fontSize = '11.5px';
-                                  span.style.lineHeight = '1.5'; span.style.display = 'block';
-                                  span.style.paddingBottom = '2px'; span.style.overflow = 'visible'; 
-                              }
-                          }
-                      }
-                      const centerCol = body?.querySelector('.center-col-name');
-                      if(centerCol) {
-                          centerCol.style.alignItems = 'center'; centerCol.style.justifyContent = 'center';
-                          centerCol.style.textAlign = 'center'; centerCol.style.flex = '1';
-                          centerCol.style.overflow = 'visible'; 
-                          centerCol.style.transform = isRec ? 'translateY(2px)' : 'translateY(-2px)';
-                          const nameTxt = centerCol.querySelector('.two-col-group-name');
-                          if(nameTxt) {
-                              const len = el.data.name.length;
-                              nameTxt.style.fontSize = len > 15 ? '13px' : len > 10 ? '15px' : '18px';
-                              nameTxt.style.fontWeight = '900'; nameTxt.style.lineHeight = '1.2';
-                              nameTxt.style.textAlign = 'center'; nameTxt.style.whiteSpace = 'normal';
-                              const spans = nameTxt.querySelectorAll('span');
-                              if (spans.length > 1) {
-                                  spans[1].style.fontSize = '8px';
-                                  spans[1].style.fontWeight = 'normal';
-                                  spans[1].style.lineHeight = '1.1';
-                                  spans[1].style.marginTop = '2px';
-                              }
-                          }
-                          const songCont = centerCol.querySelector('.song-info-container');
-                          if(songCont) {
-                            songCont.style.marginTop = '4px'; songCont.style.justifyContent = 'center';
-                            songCont.style.alignItems = 'center'; songCont.style.display = 'flex';
-                            const icon = songCont.querySelector('.song-decoration-icon');
-                            if(icon) icon.style.transform = 'translateY(2px)';
-                            const memoSpan = songCont.querySelector('.song-memo-text-node');
-                            if (memoSpan) {
-                                memoSpan.style.fontSize = '10px'; memoSpan.style.lineHeight = '1.5'; 
-                                memoSpan.style.display = 'inline-block'; memoSpan.style.paddingBottom = '4px'; 
-                                memoSpan.textContent = songMemos[el.data.id] || "";
-                            }
-                          }
-                      }
-                      itemClone.querySelector('button[aria-label="削除"]')?.remove();
-                      itemClone.querySelector('.absolute.top-1.right-1')?.remove();
-                      itemClone.querySelector('.rec-sidebar')?.remove();
-                      elWrapper.appendChild(itemClone);
-                  } else if (el.type === 'gap' && itemClone) {
-                      itemClone.style.height = '100%';
-                      itemClone.style.flex = '1';
-                      const inner = itemClone.querySelector('.card-inner-gap');
-                      if (inner) {
-                          inner.style.height = '100%';
-                          inner.style.display = 'flex';
-                          inner.style.flexDirection = 'column';
-                          inner.style.alignItems = 'center';
-                          inner.style.justifyContent = 'center';
-                          inner.style.backgroundColor = '#e0f2fe'; // sky-100
-                          inner.style.borderRadius = '8px';
-                          inner.style.border = '1px solid #bae6fd'; // sky-200
-                          const memoArea = inner.querySelector('.gap-memo-display');
-                          if(memoArea) {
-                              memoArea.style.fontSize = '11px';
-                              memoArea.style.fontWeight = '900';
-                              memoArea.style.color = '#0284c7'; // sky-600
-                              memoArea.textContent = gapMemos[el.id] || "";
-                          }
-                          inner.querySelector('input')?.remove();
-                      }
-                      elWrapper.appendChild(itemClone);
-                  } else if (el.type === 'move_warning' && itemClone) {
-                      itemClone.style.height = '100%';
-                      itemClone.style.flex = '1';
-                      const inner = itemClone.querySelector('.move-warning-inner');
-                      if (inner) {
-                          inner.style.height = '100%';
-                          inner.style.display = 'flex';
-                          inner.style.alignItems = 'center';
-                          inner.style.justifyContent = 'center';
-                          inner.style.backgroundColor = '#fee2e2'; // red-50
-                          inner.style.borderRadius = '4px';
-                          inner.style.border = '1px dashed #ef4444';
-                          const memoArea = inner.querySelector('.warning-text');
-                          if(memoArea) {
-                              memoArea.style.fontSize = '9px';
-                              memoArea.style.fontWeight = '900';
-                              memoArea.style.color = '#b91c1c';
-                          }
-                      }
-                      elWrapper.appendChild(itemClone);
-                  }
-                  col.appendChild(elWrapper);
-               });
-               
-               if(colItems.length < 10) {
-                   for(let i=0; i < (10 - colItems.length); i++){
-                       const pad = document.createElement('div');
-                       pad.style.height = `${rowHeight}px`;
-                       col.appendChild(pad);
-                   }
-               }
-               timelineContainer.appendChild(col);
-            });
-          }
-
-          wrapper.appendChild(clone);
-          document.body.appendChild(wrapper);
-
-          await new Promise(r => setTimeout(r, 200));
-
-          const canvas = await html2canvas(wrapper, { 
-            scale: 2, 
+          const canvas = await html2canvas(target, { 
+            scale: scale, 
             useCORS: true, 
             backgroundColor: '#f0f9ff', 
-            width: exportWidth, 
-            height: exportHeight, 
-            logging: false 
+            logging: false,
+            windowWidth: 720 // ターゲット幅を明示して崩れを防止
           });
-          document.body.removeChild(wrapper);
+          
           const url = canvas.toDataURL('image/png');
           const a = document.createElement('a'); 
           a.href = url; 
           a.download = `natsuzome_2026_0705_timetable.png`; 
           a.click();
-        } catch (error) { console.error('画像生成エラー:', error); } finally { setIsGenerating(false); }
+        } catch (error) { 
+          console.error('画像生成エラー:', error); 
+          alert('画像の保存に失敗しました。端末のメモリ不足の可能性があります。');
+        } finally { 
+          setIsGenerating(false); 
+        }
       };
 
       return (
-        <div className="h-screen flex flex-col overflow-hidden text-gray-900 font-sans">
+        <div className="h-screen flex flex-col overflow-hidden text-gray-900 font-sans relative">
           <header className="bg-white px-4 py-2 shadow-sm z-50 flex-none border-b border-sky-100">
             <h1 className="flex flex-row items-center justify-center gap-2 text-sky-600 h-10">
               <Sun size={18} className="text-yellow-400 fill-yellow-400" />
@@ -830,9 +740,9 @@
             </h1>
           </header>
 
-          <main className="flex-1 overflow-hidden pb-16">
+          <main className="flex-1 overflow-hidden pb-16 relative">
             {activeTab === 'all' ? (
-              <AllStageTimetable processedSchedule={processedSchedule} selections={selections} toggleSelection={toggleSelection} recommendedCount={recommendedCount} busyRanges={busyRanges} MIN_TIME = {MIN_TIME} />
+              <AllStageTimetable processedSchedule={processedSchedule} selections={selections} toggleSelection={toggleSelection} recommendedCount={recommendedCount} busyRanges={busyRanges} MIN_TIME={MIN_TIME} />
             ) : (
               <div className={`mx-auto pb-24 h-full overflow-y-auto w-full scrollbar-visible`}>
                 <div className="flex flex-col sm:flex-row items-center justify-center p-2 mb-2 mt-2 mx-auto max-w-xl">
@@ -857,8 +767,8 @@
                     </div>
                   </div>
 
-                  {/* 休憩アラート（画像出力時には無視する） */}
-                  {isNeedRest && !isGenerating && (
+                  {/* 休憩アラート */}
+                  {isNeedRest && (
                     <div className="bg-yellow-100 border-b border-yellow-200 p-2 flex items-center justify-center gap-2 shadow-sm z-10" data-html2canvas-ignore>
                       <Droplets size={16} className="text-blue-500 animate-bounce" />
                       <span className="text-xs font-bold text-yellow-800">2.5時間以上連続です！水分補給を忘れずに！</span>
@@ -873,7 +783,7 @@
                             <TimetableCard 
                               key={el.data.id} item={el.data} selections={selections}
                               songMemo={songMemos[el.data.id] || ''}
-                              onSongChange={onSongChange} onRemove={onRemove} isGenerating={isGenerating}
+                              onSongChange={onSongChange} onRemove={onRemove}
                             />
                           );
                         } else if (el.type === 'gap') {
@@ -884,17 +794,13 @@
                                         <Droplets size={14} className="text-sky-500" />
                                         <span className="text-[11px] font-bold text-sky-700">{el.minutes}分 空き</span>
                                     </div>
-                                    {!isGenerating ? (
-                                        <input 
-                                            type="text" 
-                                            placeholder="💧水分補給 / 📸特典会" 
-                                            value={gapMemos[el.id] || ''}
-                                            onChange={(e) => onGapMemoChange(el.id, e.target.value)}
-                                            className="w-full bg-white/70 border border-sky-200 rounded px-2 py-1 text-[11px] font-bold text-center focus:outline-none focus:border-sky-400 placeholder-gray-400 text-sky-900"
-                                        />
-                                    ) : (
-                                        <span className="text-[11px] font-black text-sky-800 gap-memo-display">{gapMemos[el.id] || ''}</span>
-                                    )}
+                                    <input 
+                                        type="text" 
+                                        placeholder="💧水分補給 / 📸特典会" 
+                                        value={gapMemos[el.id] || ''}
+                                        onChange={(e) => onGapMemoChange(el.id, e.target.value)}
+                                        className="w-full bg-white/70 border border-sky-200 rounded px-2 py-1 text-[11px] font-bold text-center focus:outline-none focus:border-sky-400 placeholder-gray-400 text-sky-900"
+                                    />
                                 </div>
                             </div>
                           );
@@ -905,18 +811,24 @@
                                     <div className="flex items-center gap-1">
                                         <Footprints size={12} className="text-red-500 animate-pulse" />
                                         <span className="text-[10px] font-bold text-red-700 warning-text">
-                                          移動ダッシュ！{el.from} ➔ {el.to} ({el.minutes}分)
+                                            移動ダッシュ！{el.from} ➔ {el.to} ({el.minutes}分)
                                         </span>
                                     </div>
                                 </div>
                             </div>
                           );
                         }
+                        return null;
                       })}
                     </div>
                   </div>
                 </div>
               </div>
+            )}
+            
+            {/* 画像エクスポート用の隠しコンポーネント */}
+            {activeTab === 'mine' && (
+              <ExportContainer userName={userName} elements={getScheduleWithGaps()} gapMemos={gapMemos} songMemos={songMemos} selections={selections} />
             )}
           </main>
           <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-sky-100 pb-safe z-50">
